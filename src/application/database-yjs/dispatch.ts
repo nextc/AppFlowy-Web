@@ -38,6 +38,7 @@ import { createRollupField } from '@/application/database-yjs/fields/rollup/util
 import { createSelectOptionCell } from '@/application/database-yjs/fields/select-option/utils';
 import { createDateTimeField } from '@/application/database-yjs/fields/text/utils';
 import { getDefaultFilterCondition } from '@/application/database-yjs/filter';
+import { useActiveViewFilters } from '@/application/database-yjs/personal-filters';
 import { getOptionsFromRow, initialDatabaseRow } from '@/application/database-yjs/row';
 import { generateRowMeta, getMetaIdMap, getMetaJSON, getRowKey } from '@/application/database-yjs/row_meta';
 import { useBoardLayoutSettings, useCalendarLayoutSetting, useDatabaseViewLayout, useFieldSelector, useFieldType } from '@/application/database-yjs/selector';
@@ -63,7 +64,6 @@ import {
   YDatabaseFieldSettings,
   YDatabaseFieldTypeOption,
   YDatabaseFilter,
-  YDatabaseFilters,
   YDatabaseGroup,
   YDatabaseGroupColumns,
   YDatabaseGroups,
@@ -230,6 +230,7 @@ function generateGroupByField(field: YDatabaseField) {
 
 export function useGroupByFieldDispatch() {
   const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const database = useDatabase();
   const sharedRoot = useSharedRoot();
   const { fieldId: currentFieldId } = useBoardLayoutSettings();
@@ -256,13 +257,11 @@ export function useGroupByFieldDispatch() {
         [
           () => {
             // Remove the filter for the field if it will be grouped
-            const filters = view.get(YjsDatabaseKey.filters);
-            const filterIndex = filters
-              ?.toArray()
-              .findIndex((filter) => filter.get(YjsDatabaseKey.field_id) === fieldId);
+            const filterIndex =
+              filters?.toArray().findIndex((filter) => filter.get(YjsDatabaseKey.field_id) === fieldId) ?? -1;
 
             if (filters && filterIndex > -1) {
-              filters?.delete(filterIndex);
+              filters.delete(filterIndex);
             }
 
             let groups = view.get(YjsDatabaseKey.groups);
@@ -282,7 +281,7 @@ export function useGroupByFieldDispatch() {
         'groupByField'
       );
     },
-    [currentFieldId, database, sharedRoot, view]
+    [currentFieldId, database, filters, sharedRoot, view]
   );
 }
 
@@ -1273,19 +1272,10 @@ export function useDeletePropertyDispatch() {
         (view) => {
           const fields = database.get(YjsDatabaseKey.fields);
           const fieldOrders = view.get(YjsDatabaseKey.field_orders);
-          const filters = view.get(YjsDatabaseKey.filters);
           const sorts = view.get(YjsDatabaseKey.sorts);
 
           if (!fields || !fieldOrders) {
             throw new Error(`Field not found`);
-          }
-
-          if (filters) {
-            const index = filters.toArray().findIndex((filter) => filter.get(YjsDatabaseKey.field_id) === fieldId);
-
-            if (index !== -1) {
-              filters.delete(index);
-            }
           }
 
           if (sorts) {
@@ -1321,7 +1311,7 @@ export function useNewRowDispatch() {
   const layout = useDatabaseViewLayout();
   const isCalendar = layout === DatabaseViewLayout.Calendar;
   const calendarSetting = useCalendarLayoutSetting();
-  const filters = currentView?.get(YjsDatabaseKey.filters);
+  const filters = useActiveViewFilters();
   const { navigateToRow } = useDatabaseContext();
 
   return useCallback(
@@ -3224,20 +3214,6 @@ export function useDeleteSelectOption(fieldId: string) {
               columns.delete(columnIndex);
             }
           }
-
-          const filters = view?.get(YjsDatabaseKey.filters);
-          const filter = filters?.toArray().find((filter) => filter.get(YjsDatabaseKey.field_id) === fieldId);
-
-          if (filter) {
-            const content = filter?.get(YjsDatabaseKey.content);
-            const filterOptionIds = content?.split(',')?.filter((item) => item.trim() !== '') ?? [];
-
-            if (filterOptionIds.includes(optionId)) {
-              const newContent = filterOptionIds.filter((id) => id !== optionId).join(',');
-
-              filter.set(YjsDatabaseKey.content, newContent);
-            }
-          }
         },
         'deleteSelectOptionFromGroup'
       );
@@ -3686,7 +3662,7 @@ export function useReorderSorts() {
 }
 
 export function useAddFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
   const fields = useDatabaseFields();
 
@@ -3695,9 +3671,9 @@ export function useAddFilter() {
       Log.debug('[useAddFilter] Creating filter', { fieldId });
 
       // Guard: Don't create filter if fieldId is missing or empty
-      if (!view || !fieldId || fieldId.trim() === '') {
+      if (!filters || !fieldId || fieldId.trim() === '') {
         Log.warn('[useAddFilter] Skipping filter creation: view or fieldId is missing', {
-          hasView: !!view,
+          hasView: !!filters,
           fieldId,
         });
         return;
@@ -3721,14 +3697,6 @@ export function useAddFilter() {
             const fieldType = Number(field.get(YjsDatabaseKey.type));
 
             Log.debug('[useAddFilter] Field info', { fieldId, fieldType });
-
-            let filters = view.get(YjsDatabaseKey.filters);
-
-            if (!filters) {
-              Log.debug('[useAddFilter] Creating new filters array');
-              filters = new Y.Array() as YDatabaseFilters;
-              view.set(YjsDatabaseKey.filters, filters);
-            }
 
             const filter = new Y.Map() as YDatabaseFilter;
 
@@ -3767,27 +3735,21 @@ export function useAddFilter() {
 
       return id;
     },
-    [view, sharedRoot, fields]
+    [filters, sharedRoot, fields]
   );
 }
 
 export function useRemoveFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
     (filterId: string) => {
-      if (!view) return;
+      if (!filters) return;
       executeOperations(
         sharedRoot,
         [
           () => {
-            const filters = view.get(YjsDatabaseKey.filters);
-
-            if (!filters) {
-              return;
-            }
-
             const index = filters.toArray().findIndex((filter) => filter.get(YjsDatabaseKey.id) === filterId);
 
             if (index === -1) {
@@ -3800,7 +3762,7 @@ export function useRemoveFilter() {
         'removeFilter'
       );
     },
-    [view, sharedRoot]
+    [filters, sharedRoot]
   );
 }
 
@@ -3812,7 +3774,7 @@ export interface UpdateFilterParams {
 }
 
 export function useUpdateFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
@@ -3822,7 +3784,7 @@ export function useUpdateFilter() {
       Log.debug('[useUpdateFilter] Updating filter', { filterId, fieldId, condition, content });
 
       // Guard: view must exist
-      if (!view) {
+      if (!filters) {
         Log.warn('[useUpdateFilter] View is not available');
         return;
       }
@@ -3837,14 +3799,6 @@ export function useUpdateFilter() {
         sharedRoot,
         [
           () => {
-            // Get filters array from view
-            const filters = view.get(YjsDatabaseKey.filters);
-
-            if (!filters) {
-              Log.warn('[useUpdateFilter] No filters found in view', { filterId });
-              return;
-            }
-
             // Find the filter by id
             const filter = filters.toArray().find((f) => f.get(YjsDatabaseKey.id) === filterId);
 
@@ -3875,7 +3829,7 @@ export function useUpdateFilter() {
         'updateFilter'
       );
     },
-    [view, sharedRoot]
+    [filters, sharedRoot]
   );
 }
 

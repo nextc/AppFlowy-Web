@@ -19,6 +19,7 @@ import * as Y from 'yjs';
 import { useDatabaseFields, useDatabaseView, useSharedRoot } from '@/application/database-yjs/context';
 import { FilterType, SortCondition } from '@/application/database-yjs/database.type';
 import { getDefaultFilterCondition } from '@/application/database-yjs/filter';
+import { useActiveViewFilters } from '@/application/database-yjs/personal-filters';
 import { executeOperations } from '@/application/slate-yjs/utils/yjs';
 import { YDatabaseFilter, YDatabaseFilters, YDatabaseSort, YDatabaseSorts, YjsDatabaseKey } from '@/application/types';
 import { Log } from '@/utils/log';
@@ -226,7 +227,7 @@ export function useReorderSorts() {
 }
 
 export function useAddFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
   const fields = useDatabaseFields();
 
@@ -235,9 +236,9 @@ export function useAddFilter() {
       Log.debug('[useAddFilter] Creating filter', { fieldId });
 
       // Guard: Don't create filter if fieldId is missing or empty
-      if (!view || !fieldId || fieldId.trim() === '') {
+      if (!filters || !fieldId || fieldId.trim() === '') {
         Log.warn('[useAddFilter] Skipping filter creation: view or fieldId is missing', {
-          hasView: !!view,
+          hasView: !!filters,
           fieldId,
         });
         return;
@@ -261,14 +262,6 @@ export function useAddFilter() {
             const fieldType = Number(field.get(YjsDatabaseKey.type));
 
             Log.debug('[useAddFilter] Field info', { fieldId, fieldType });
-
-            let filters = view.get(YjsDatabaseKey.filters);
-
-            if (!filters) {
-              Log.debug('[useAddFilter] Creating new filters array');
-              filters = new Y.Array() as YDatabaseFilters;
-              view.set(YjsDatabaseKey.filters, filters);
-            }
 
             const filter = new Y.Map() as YDatabaseFilter;
 
@@ -307,23 +300,21 @@ export function useAddFilter() {
 
       return id;
     },
-    [view, sharedRoot, fields]
+    [filters, sharedRoot, fields]
   );
 }
 
 export function useRemoveFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
     (filterId: string) => {
-      if (!view) return;
+      if (!filters) return;
       executeOperations(
         sharedRoot,
         [
           () => {
-            const filters = view.get(YjsDatabaseKey.filters);
-
             if (!filters) {
               return;
             }
@@ -340,7 +331,7 @@ export function useRemoveFilter() {
         'removeFilter'
       );
     },
-    [view, sharedRoot]
+    [filters, sharedRoot]
   );
 }
 
@@ -352,7 +343,7 @@ export interface UpdateFilterParams {
 }
 
 export function useUpdateFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
@@ -362,7 +353,7 @@ export function useUpdateFilter() {
       Log.debug('[useUpdateFilter] Updating filter', { filterId, fieldId, condition, content });
 
       // Guard: view must exist
-      if (!view) {
+      if (!filters) {
         Log.warn('[useUpdateFilter] View is not available');
         return;
       }
@@ -377,9 +368,6 @@ export function useUpdateFilter() {
         sharedRoot,
         [
           () => {
-            // Get filters array from view
-            const filters = view.get(YjsDatabaseKey.filters);
-
             if (!filters) {
               Log.warn('[useUpdateFilter] No filters found in view', { filterId });
               return;
@@ -415,7 +403,7 @@ export function useUpdateFilter() {
         'updateFilter'
       );
     },
-    [view, sharedRoot]
+    [filters, sharedRoot]
   );
 }
 
@@ -429,12 +417,12 @@ export function useUpdateFilter() {
  * moves them into the existing root's children.
  */
 export function useEnterAdvancedMode() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
     (rootOperator: FilterType.And | FilterType.Or) => {
-      if (!view) {
+      if (!filters) {
         return;
       }
 
@@ -444,8 +432,6 @@ export function useEnterAdvancedMode() {
           [
             () => {
               try {
-                const filters = view.get(YjsDatabaseKey.filters);
-
                 if (!filters || filters.length === 0) {
                   Log.debug('[useEnterAdvancedMode] No filters to wrap');
                   return;
@@ -542,7 +528,7 @@ export function useEnterAdvancedMode() {
         console.error('[useEnterAdvancedMode] Outer error:', outerError);
       }
     },
-    [view, sharedRoot]
+    [filters, sharedRoot]
   );
 }
 
@@ -550,18 +536,17 @@ export function useEnterAdvancedMode() {
  * Changes the root filter operator between AND/OR in advanced mode
  */
 export function useUpdateRootFilterType() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
     (newType: FilterType.And | FilterType.Or) => {
-      if (!view) return;
+      if (!filters) return;
 
       executeOperations(
         sharedRoot,
         [
           () => {
-            const filters = view.get(YjsDatabaseKey.filters);
             const rootFilter = filters?.get(0);
 
             if (!rootFilter) {
@@ -577,7 +562,7 @@ export function useUpdateRootFilterType() {
         'updateRootFilterType'
       );
     },
-    [view, sharedRoot]
+    [filters, sharedRoot]
   );
 }
 
@@ -585,7 +570,7 @@ export function useUpdateRootFilterType() {
  * Adds a filter as a child of the root group in advanced mode
  */
 export function useAddAdvancedFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
   const fields = useDatabaseFields();
 
@@ -593,7 +578,7 @@ export function useAddAdvancedFilter() {
     (fieldId: string) => {
       Log.debug('[useAddAdvancedFilter] Adding advanced filter', { fieldId });
 
-      if (!view || !fieldId || fieldId.trim() === '') {
+      if (!filters || !fieldId || fieldId.trim() === '') {
         Log.warn('[useAddAdvancedFilter] Invalid arguments');
         return;
       }
@@ -612,7 +597,6 @@ export function useAddAdvancedFilter() {
             }
 
             const fieldType = Number(field.get(YjsDatabaseKey.type));
-            const filters = view.get(YjsDatabaseKey.filters);
             const rootFilter = filters?.get(0);
 
             if (!rootFilter) {
@@ -653,7 +637,7 @@ export function useAddAdvancedFilter() {
 
       return id;
     },
-    [view, sharedRoot, fields]
+    [filters, sharedRoot, fields]
   );
 }
 
@@ -663,18 +647,17 @@ export function useAddAdvancedFilter() {
  * to return to normal mode.
  */
 export function useRemoveAdvancedFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
     (filterId: string) => {
-      if (!view) return;
+      if (!filters) return;
 
       executeOperations(
         sharedRoot,
         [
           () => {
-            const filters = view.get(YjsDatabaseKey.filters);
             const rootFilter = filters?.get(0);
 
             if (!rootFilter) {
@@ -719,7 +702,7 @@ export function useRemoveAdvancedFilter() {
         'removeAdvancedFilter'
       );
     },
-    [view, sharedRoot]
+    [filters, sharedRoot]
   );
 }
 
@@ -727,14 +710,14 @@ export function useRemoveAdvancedFilter() {
  * Updates a filter within the children array in advanced mode
  */
 export function useUpdateAdvancedFilter() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(
     (params: UpdateFilterParams) => {
       const { filterId, fieldId, condition, content } = params;
 
-      if (!view) {
+      if (!filters) {
         Log.warn('[useUpdateAdvancedFilter] View is not available');
         return;
       }
@@ -743,7 +726,6 @@ export function useUpdateAdvancedFilter() {
         sharedRoot,
         [
           () => {
-            const filters = view.get(YjsDatabaseKey.filters);
             const rootFilter = filters?.get(0);
 
             if (!rootFilter) {
@@ -806,7 +788,7 @@ export function useUpdateAdvancedFilter() {
         'updateAdvancedFilter'
       );
     },
-    [view, sharedRoot]
+    [filters, sharedRoot]
   );
 }
 
@@ -814,18 +796,16 @@ export function useUpdateAdvancedFilter() {
  * Exits advanced mode by flattening the hierarchical filters back to a flat list
  */
 export function useExitAdvancedMode() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(() => {
-    if (!view) return;
+    if (!filters) return;
 
     executeOperations(
       sharedRoot,
       [
         () => {
-          const filters = view.get(YjsDatabaseKey.filters);
-
           if (!filters || filters.length === 0) {
             return;
           }
@@ -880,25 +860,23 @@ export function useExitAdvancedMode() {
       ],
       'exitAdvancedMode'
     );
-  }, [view, sharedRoot]);
+  }, [filters, sharedRoot]);
 }
 
 /**
  * Clears all filters (works in both normal and advanced mode)
  */
 export function useClearAllFilters() {
-  const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const sharedRoot = useSharedRoot();
 
   return useCallback(() => {
-    if (!view) return;
+    if (!filters) return;
 
     executeOperations(
       sharedRoot,
       [
         () => {
-          const filters = view.get(YjsDatabaseKey.filters);
-
           if (!filters) {
             return;
           }
@@ -910,5 +888,5 @@ export function useClearAllFilters() {
       ],
       'clearAllFilters'
     );
-  }, [view, sharedRoot]);
+  }, [filters, sharedRoot]);
 }

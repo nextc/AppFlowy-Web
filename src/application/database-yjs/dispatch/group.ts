@@ -17,6 +17,7 @@ import * as Y from 'yjs';
 import { useDatabase, useDatabaseView, useSharedRoot } from '@/application/database-yjs/context';
 import { DateGroupCondition, FieldType } from '@/application/database-yjs/database.type';
 import { parseSelectOptionTypeOptions } from '@/application/database-yjs/fields';
+import { useActiveViewFilters } from '@/application/database-yjs/personal-filters';
 import { useBoardLayoutSettings, useFieldType } from '@/application/database-yjs/selector';
 import { executeOperations } from '@/application/slate-yjs/utils/yjs';
 import {
@@ -100,6 +101,7 @@ function generateGroupByField(field: YDatabaseField) {
 
 export function useGroupByFieldDispatch() {
   const view = useDatabaseView();
+  const filters = useActiveViewFilters();
   const database = useDatabase();
   const sharedRoot = useSharedRoot();
   const { fieldId: currentFieldId } = useBoardLayoutSettings();
@@ -126,13 +128,11 @@ export function useGroupByFieldDispatch() {
         [
           () => {
             // Remove the filter for the field if it will be grouped
-            const filters = view.get(YjsDatabaseKey.filters);
-            const filterIndex = filters
-              ?.toArray()
-              .findIndex((filter) => filter.get(YjsDatabaseKey.field_id) === fieldId);
+            const filterIndex =
+              filters?.toArray().findIndex((filter) => filter.get(YjsDatabaseKey.field_id) === fieldId) ?? -1;
 
             if (filters && filterIndex > -1) {
-              filters?.delete(filterIndex);
+              filters.delete(filterIndex);
             }
 
             let groups = view.get(YjsDatabaseKey.groups);
@@ -152,7 +152,7 @@ export function useGroupByFieldDispatch() {
         'groupByField'
       );
     },
-    [currentFieldId, database, sharedRoot, view]
+    [currentFieldId, database, filters, sharedRoot, view]
   );
 }
 

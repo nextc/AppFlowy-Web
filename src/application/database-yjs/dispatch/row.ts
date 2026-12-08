@@ -29,6 +29,7 @@ import {
 import { FieldType, RowMetaKey } from '@/application/database-yjs/database.type';
 import { createCheckboxCell } from '@/application/database-yjs/fields/checkbox/utils';
 import { createSelectOptionCell } from '@/application/database-yjs/fields/select-option/utils';
+import { useActiveViewFilters } from '@/application/database-yjs/personal-filters';
 import { initialDatabaseRow } from '@/application/database-yjs/row';
 import { generateRowMeta, getMetaIdMap, getMetaJSON, getRowKey } from '@/application/database-yjs/row_meta';
 import { useDatabaseViewLayout, useCalendarLayoutSetting } from '@/application/database-yjs/selector';
@@ -315,7 +316,7 @@ export function useNewRowDispatch() {
   const layout = useDatabaseViewLayout();
   const isCalendar = layout === DatabaseViewLayout.Calendar;
   const calendarSetting = useCalendarLayoutSetting();
-  const filters = currentView?.get(YjsDatabaseKey.filters);
+  const filters = useActiveViewFilters();
   const { navigateToRow } = useDatabaseContext();
 
   return useCallback(

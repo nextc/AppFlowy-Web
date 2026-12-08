@@ -3,6 +3,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 
 import { useDatabase, useDatabaseViewsSelector } from '@/application/database-yjs';
 import { FilterType } from '@/application/database-yjs/database.type';
+import { usePrunePersonalFilters, useViewFilters } from '@/application/database-yjs/personal-filters';
 import { DatabaseViewLayout, YjsDatabaseKey } from '@/application/types';
 import { Board } from '@/components/database/board';
 import { DatabaseConditionsContext } from '@/components/database/components/conditions/context';
@@ -53,6 +54,9 @@ function DatabaseViews({
   const { childViews, viewIds } = useDatabaseViewsSelector(databasePageId, visibleViewIds);
   const database = useDatabase();
   const views = database?.get(YjsDatabaseKey.views);
+  const filters = useViewFilters(activeViewId);
+
+  usePrunePersonalFilters(activeViewId);
 
   const [layout, setLayout] = useState<DatabaseViewLayout | null>(null);
   // Track the previous valid layout to prevent flash when switching to a new view
@@ -79,14 +83,6 @@ function DatabaseViews({
 
   // Auto-detect advanced mode on mount/view change and auto-expand when filters exist
   useEffect(() => {
-    if (!activeViewId || !views) return;
-
-    const view = views.get(activeViewId);
-
-    if (!view) return;
-
-    const filters = view.get(YjsDatabaseKey.filters);
-
     if (!filters || filters.length === 0) {
       setAdvancedMode(false);
       return;
@@ -113,7 +109,7 @@ function DatabaseViews({
     } else {
       setAdvancedMode(false);
     }
-  }, [activeViewId, views]);
+  }, [filters]);
 
   // Get active view from selector state, or directly from Yjs if not yet in state
   // This handles the race condition when a new view is created but selector hasn't updated yet

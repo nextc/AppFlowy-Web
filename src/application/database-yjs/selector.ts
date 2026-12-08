@@ -26,6 +26,7 @@ import {
 import { filterBy, parseFilter } from '@/application/database-yjs/filter';
 import { groupByField } from '@/application/database-yjs/group';
 import { useBackgroundRowDocLoader, useRollupFieldObservers } from '@/application/database-yjs/hooks';
+import { useActiveViewFilters } from '@/application/database-yjs/personal-filters';
 import {
   invalidateRelationCell,
   readRelationCellText,
@@ -362,15 +363,10 @@ export function useDatabaseIdFromField(fieldId: string) {
 }
 
 export function useFiltersSelector() {
-  const database = useDatabase();
-  const viewId = useDatabaseViewId();
+  const filterOrders = useActiveViewFilters();
   const [filters, setFilters] = useState<{ id: string; fieldId: string }[]>([]);
 
   useEffect(() => {
-    if (!viewId) return;
-    const view = database?.get(YjsDatabaseKey.views)?.get(viewId);
-    const filterOrders = view?.get(YjsDatabaseKey.filters);
-
     if (!filterOrders) return;
 
     const getFilters = () => {
@@ -407,24 +403,20 @@ export function useFiltersSelector() {
     return () => {
       filterOrders.unobserve(observerEvent);
     };
-  }, [database, viewId]);
+  }, [filterOrders]);
 
   return filters;
 }
 
 export function useFilterSelector(filterId: string) {
   const database = useDatabase();
-  const viewId = useDatabaseViewId();
+  const filters = useActiveViewFilters();
   const fields = database?.get(YjsDatabaseKey.fields);
   const [filterValue, setFilterValue] = useState<Filter | null>(null);
 
   useEffect(() => {
-    if (!viewId) return;
-    const view = database?.get(YjsDatabaseKey.views)?.get(viewId);
-    const filter = view
-      ?.get(YjsDatabaseKey.filters)
-      .toArray()
-      .find((filter) => filter.get(YjsDatabaseKey.id) === filterId);
+    if (!filters) return;
+    const filter = filters.toArray().find((filter) => filter.get(YjsDatabaseKey.id) === filterId);
     const field = fields?.get(filter?.get(YjsDatabaseKey.field_id) as FieldId);
 
     const observerEvent = () => {
@@ -441,7 +433,7 @@ export function useFilterSelector(filterId: string) {
       field?.unobserve(observerEvent);
       filter?.unobserve(observerEvent);
     };
-  }, [fields, viewId, filterId, database]);
+  }, [fields, filters, filterId]);
   return filterValue;
 }
 
@@ -451,8 +443,7 @@ const DEFAULT_ROOT_INFO = { isHierarchical: false, rootType: null, childCount: 0
  * Returns information about the root filter structure for determining if advanced mode should be enabled
  */
 export function useRootFilterInfo() {
-  const database = useDatabase();
-  const viewId = useDatabaseViewId();
+  const filters = useActiveViewFilters();
   const [rootInfo, setRootInfo] = useState<{
     isHierarchical: boolean;
     rootType: FilterType | null;
@@ -460,10 +451,6 @@ export function useRootFilterInfo() {
   }>(DEFAULT_ROOT_INFO);
 
   useEffect(() => {
-    if (!viewId) return;
-    const view = database?.get(YjsDatabaseKey.views)?.get(viewId);
-    const filters = view?.get(YjsDatabaseKey.filters);
-
     if (!filters) return;
 
     const observerEvent = () => {
@@ -510,7 +497,7 @@ export function useRootFilterInfo() {
     return () => {
       filters.unobserveDeep(observerEvent);
     };
-  }, [database, viewId]);
+  }, [filters]);
 
   return rootInfo;
 }
@@ -520,16 +507,13 @@ export function useRootFilterInfo() {
  */
 export function useAdvancedFiltersSelector() {
   const database = useDatabase();
-  const viewId = useDatabaseViewId();
+  const filtersArray = useActiveViewFilters();
   const fields = database?.get(YjsDatabaseKey.fields);
   const [filters, setFilters] = useState<Filter[]>([]);
 
   useEffect(() => {
-    if (!viewId || !fields) return;
-    const view = database?.get(YjsDatabaseKey.views)?.get(viewId);
-    const filtersArray = view?.get(YjsDatabaseKey.filters);
+    if (!fields) return;
 
-    // Always set up observer even if array is empty - filters may be added later
     if (!filtersArray) {
       setFilters([]);
       return;
@@ -644,7 +628,7 @@ export function useAdvancedFiltersSelector() {
     return () => {
       filtersArray.unobserveDeep(observerEvent);
     };
-  }, [database, viewId, fields]);
+  }, [filtersArray, fields]);
 
   return filters;
 }
@@ -654,14 +638,12 @@ export function useAdvancedFiltersSelector() {
  */
 export function useAdvancedFilterSelector(filterId: string) {
   const database = useDatabase();
-  const viewId = useDatabaseViewId();
+  const filtersArray = useActiveViewFilters();
   const fields = database?.get(YjsDatabaseKey.fields);
   const [filterValue, setFilterValue] = useState<Filter | null>(null);
 
   useEffect(() => {
-    if (!viewId || !fields) return;
-    const view = database?.get(YjsDatabaseKey.views)?.get(viewId);
-    const filtersArray = view?.get(YjsDatabaseKey.filters);
+    if (!fields) return;
 
     if (!filtersArray || filtersArray.length === 0) return;
 
@@ -756,7 +738,7 @@ export function useAdvancedFilterSelector(filterId: string) {
     return () => {
       filtersArray.unobserveDeep(observerEvent);
     };
-  }, [database, viewId, fields, filterId]);
+  }, [filtersArray, fields, filterId]);
 
   return filterValue;
 }
@@ -1044,7 +1026,7 @@ export function useRowsByGroup(groupId: string) {
   const [groupResult, setGroupResult] = useState<Map<string, Row[]>>(new Map());
   const view = useDatabaseView();
   const layoutSetting = view?.get(YjsDatabaseKey.layout_settings)?.get('1');
-  const filters = view?.get(YjsDatabaseKey.filters);
+  const filters = useActiveViewFilters();
 
   useEffect(() => {
     if (!fieldId || !rowOrders || !rows) return;
@@ -1148,7 +1130,7 @@ export function useRowOrdersSelector() {
   const view = useDatabaseView();
   const sorts = view?.get(YjsDatabaseKey.sorts);
   const fields = useDatabaseFields();
-  const filters = view?.get(YjsDatabaseKey.filters);
+  const filters = useActiveViewFilters();
   const database = useDatabase();
   const { databaseDoc, loadView, createRow, getViewIdFromDatabaseId } = useDatabaseContext();
 

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useDatabase, useDatabaseContext, useDatabaseFields, useDatabaseView, useRowMap } from '@/application/database-yjs/context';
 import { FieldType } from '@/application/database-yjs/database.type';
 import { parseRelationTypeOption, parseRollupTypeOption } from '@/application/database-yjs/fields';
+import { useActiveViewFilters } from '@/application/database-yjs/personal-filters';
 import { invalidateRollupCell } from '@/application/database-yjs/rollup/cache';
 import { getRowKey } from '@/application/database-yjs/row_meta';
 import { YDatabaseCell, YDatabaseRow, YDoc, YjsDatabaseKey, YjsEditorKey } from '@/application/types';
@@ -38,7 +39,7 @@ export function useRollupFieldObservers(onConditionsChange: () => void, rollupWa
   const database = useDatabase();
   const view = useDatabaseView();
   const sorts = view?.get(YjsDatabaseKey.sorts);
-  const filters = view?.get(YjsDatabaseKey.filters);
+  const filters = useActiveViewFilters();
   const { loadView, createRow, getViewIdFromDatabaseId } = useDatabaseContext();
 
   useEffect(() => {
