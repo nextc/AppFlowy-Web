@@ -84,6 +84,18 @@ export class PersonalFilterStore {
   };
 }
 
+// In memory on purpose: a row this tab created stays visible under a filter it doesn't match,
+// so the creator can see and fill it in, and the filter applies again after a reload.
+const rowsCreatedInThisTab = new Set<string>();
+
+export function keepRowVisibleInThisTab(rowId: string) {
+  rowsCreatedInThisTab.add(rowId);
+}
+
+export function isRowCreatedInThisTab(rowId: string) {
+  return rowsCreatedInThisTab.has(rowId);
+}
+
 const stores = new Map<string, PersonalFilterStore>();
 
 export function getPersonalFilterStore(accountId: string | undefined): PersonalFilterStore {

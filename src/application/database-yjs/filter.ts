@@ -230,6 +230,7 @@ export function relationFilterCheck(cellData: unknown, filterRowIds: string[], c
 type FilterOptions = {
   getRelationCellText?: (rowId: string, fieldId: string) => string;
   getRollupCellText?: (rowId: string, fieldId: string) => string;
+  keepRow?: (rowId: string) => boolean;
 };
 
 function createPredicate(conditions: ((row: Row) => boolean)[]) {
@@ -355,7 +356,7 @@ export function filterBy(
   });
   const predicate = createPredicate(conditions);
 
-  return filter(rows, predicate);
+  return filter(rows, (row) => Boolean(options?.keepRow?.(row.id)) || predicate(row));
 }
 
 export function textFilterCheck(data: string, content: string, condition: TextFilterCondition) {

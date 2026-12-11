@@ -26,7 +26,7 @@ import {
 import { filterBy, parseFilter } from '@/application/database-yjs/filter';
 import { groupByField } from '@/application/database-yjs/group';
 import { useBackgroundRowDocLoader, useRollupFieldObservers } from '@/application/database-yjs/hooks';
-import { useActiveViewFilters } from '@/application/database-yjs/personal-filters';
+import { isRowCreatedInThisTab, useActiveViewFilters } from '@/application/database-yjs/personal-filters';
 import {
   invalidateRelationCell,
   readRelationCellText,
@@ -1242,6 +1242,7 @@ export function useRowOrdersSelector() {
       computedRowOrders = filterBy(computedRowOrders ?? originalRowOrders, filters, fields, rowDocsForConditions, {
         getRelationCellText: relationTextGetter,
         getRollupCellText: rollupTextGetter,
+        keepRow: isRowCreatedInThisTab,
       });
     }
 

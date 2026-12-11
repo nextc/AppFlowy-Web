@@ -38,7 +38,7 @@ import { createRollupField } from '@/application/database-yjs/fields/rollup/util
 import { createSelectOptionCell } from '@/application/database-yjs/fields/select-option/utils';
 import { createDateTimeField } from '@/application/database-yjs/fields/text/utils';
 import { getDefaultFilterCondition } from '@/application/database-yjs/filter';
-import { useActiveViewFilters } from '@/application/database-yjs/personal-filters';
+import { keepRowVisibleInThisTab, useActiveViewFilters } from '@/application/database-yjs/personal-filters';
 import { getOptionsFromRow, initialDatabaseRow } from '@/application/database-yjs/row';
 import { generateRowMeta, getMetaIdMap, getMetaJSON, getRowKey } from '@/application/database-yjs/row_meta';
 import { useBoardLayoutSettings, useCalendarLayoutSetting, useDatabaseViewLayout, useFieldSelector, useFieldType } from '@/application/database-yjs/selector';
@@ -1343,6 +1343,9 @@ export function useNewRowDispatch() {
       }
 
       const rowId = uuidv4();
+
+      // ORDER: before the row order is inserted below, so the first filter pass already keeps it.
+      keepRowVisibleInThisTab(rowId);
       const rowKey = getRowKey(guid, rowId);
       const rowDoc = await createRow(rowKey);
       let shouldOpenRowModal = false;
@@ -1356,8 +1359,8 @@ export function useNewRowDispatch() {
         const cells = row.get(YjsDatabaseKey.cells);
 
         // Filters are deliberately NOT copied into new rows' cells (upstream does, which
-        // silently auto-assigned members on filtered boards). A new row that doesn't match
-        // the active filter is hidden from this view until edited.
+        // silently auto-assigned members on filtered boards). keepRowVisibleInThisTab keeps a new
+        // row that doesn't match the active filter on screen in this tab until the page reloads.
         if (filters) {
           filters.toArray().forEach((filter) => {
             const fieldId = filter.get(YjsDatabaseKey.field_id);
